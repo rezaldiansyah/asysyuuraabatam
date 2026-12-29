@@ -78,12 +78,13 @@ app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 app.include_router(ppdb.router)
 app.include_router(marketing.router)
 
-from routers import internal, sdm, schedule_import, meeting, tasks
+from routers import internal, sdm, schedule_import, meeting, tasks, backup
 app.include_router(internal.router)
 app.include_router(sdm.router)
 app.include_router(schedule_import.router)
 app.include_router(meeting.router)
 app.include_router(tasks.router)
+app.include_router(backup.router)
 
 def run_employee_photos_migration(db: Session) -> dict:
     """
@@ -998,6 +999,14 @@ def run_migrations_on_startup():
         lock_db.close()
     except Exception:
         pass
+
+    # Start background database backup scheduler (multi-worker safe via advisory lock)
+    try:
+        import asyncio
+        from backup_service import backup_scheduler_loop
+        asyncio.create_task(backup_scheduler_loop())
+    except Exception as e:
+        print(f"[Backup Scheduler] Failed to start: {e}")
 
 
 
