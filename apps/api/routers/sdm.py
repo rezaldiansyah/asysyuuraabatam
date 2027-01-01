@@ -224,7 +224,7 @@ async def print_employees_buku_induk_pdf(
         unit_name = emp.unit.name if emp.unit else "-"
         jabatan_html = f"<b>{_esc(emp.position or '-')}</b><br/><font color='#475569' size='6.5'>{_esc(unit_name)}</font>"
 
-        tmt_str = emp.tanggal_mulai_kerja.strftime("%d-%m-%Y") if emp.tanggal_mulai_kerja else "-"
+        tmt_str = emp.join_date.strftime("%d-%m-%Y") if emp.join_date else "-"
         emp_type = (emp.employee_type or "-").upper()
         active_txt = "Aktif" if emp.is_active is not False else "Nonaktif"
         status_html = f"<b>{_esc(emp_type)}</b> ({active_txt})<br/><font color='#64748B' size='6.5'>TMT: {tmt_str}</font>"
