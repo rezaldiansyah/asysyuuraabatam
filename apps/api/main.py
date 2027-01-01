@@ -78,7 +78,7 @@ app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 app.include_router(ppdb.router)
 app.include_router(marketing.router)
 
-from routers import internal, sdm, schedule_import, meeting, tasks, backup, academic_promotion
+from routers import internal, sdm, schedule_import, meeting, tasks, backup, academic_promotion, store
 app.include_router(internal.router)
 app.include_router(sdm.router)
 app.include_router(schedule_import.router)
@@ -86,6 +86,7 @@ app.include_router(meeting.router)
 app.include_router(tasks.router)
 app.include_router(backup.router)
 app.include_router(academic_promotion.router)
+app.include_router(store.router)
 
 def run_employee_photos_migration(db: Session) -> dict:
     """

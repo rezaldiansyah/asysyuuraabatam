@@ -912,3 +912,100 @@ class TaskHistory(Base):
     changed_by = relationship("User", foreign_keys=[changed_by_id])
 
 
+# --- Finance: Buku & Seragam Models ---
+
+class StoreItem(Base):
+    __tablename__ = "store_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False, index=True)
+    item_type = Column(String, nullable=False, default="BUKU")  # BUKU | SERAGAM
+    sku = Column(String, nullable=True, index=True)
+    unit_id = Column(Integer, ForeignKey("units.id"), nullable=True)
+    level = Column(Integer, nullable=True)  # Tingkat kelas (1-9, optional)
+    variant = Column(String, nullable=True)  # Ukuran S/M/L/XL atau Paket Ganjil/Genap
+    price = Column(Integer, nullable=False, default=0)
+    stock = Column(Integer, nullable=False, default=0)
+    min_stock = Column(Integer, nullable=False, default=5)
+    is_active = Column(Boolean, default=True)
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    unit = relationship("Unit")
+    stock_logs = relationship("StoreStockLog", back_populates="item", cascade="all, delete-orphan", order_by="desc(StoreStockLog.created_at)")
+
+
+class StoreStockLog(Base):
+    __tablename__ = "store_stock_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    item_id = Column(Integer, ForeignKey("store_items.id", ondelete="CASCADE"), nullable=False, index=True)
+    change_qty = Column(Integer, nullable=False)
+    balance_after = Column(Integer, nullable=False)
+    reason = Column(String, nullable=False, default="ADJUSTMENT")  # INITIAL, RESTOCK, ORDER, CANCEL_RESTORE, ADJUSTMENT
+    reference_order_id = Column(Integer, nullable=True)
+    notes = Column(Text, nullable=True)
+    created_by_name = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    item = relationship("StoreItem", back_populates="stock_logs")
+
+
+class StoreOrder(Base):
+    __tablename__ = "store_orders"
+
+    id = Column(Integer, primary_key=True, index=True)
+    order_number = Column(String, unique=True, index=True, nullable=False)
+    student_id = Column(Integer, ForeignKey("students.id"), nullable=False, index=True)
+    unit_id = Column(Integer, ForeignKey("units.id"), nullable=True)
+    total_amount = Column(Integer, nullable=False, default=0)
+    # ORDER_MASUK -> MENUNGGU_BAYAR -> LUNAS -> SIAP_DIAMBIL -> SERAH_TERIMA | DIBATALKAN
+    status = Column(String, nullable=False, default="ORDER_MASUK", index=True)
+    payment_method = Column(String, nullable=True)
+    paid_at = Column(DateTime, nullable=True)
+    handover_at = Column(DateTime, nullable=True)
+    receiver_name = Column(String, nullable=True)
+    handover_by = Column(String, nullable=True)
+    notes = Column(Text, nullable=True)
+    created_by_name = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    student = relationship("Student")
+    unit = relationship("Unit")
+    items = relationship("StoreOrderItem", back_populates="order", cascade="all, delete-orphan")
+    status_logs = relationship("StoreOrderStatusLog", back_populates="order", cascade="all, delete-orphan", order_by="desc(StoreOrderStatusLog.changed_at)")
+
+
+class StoreOrderItem(Base):
+    __tablename__ = "store_order_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    order_id = Column(Integer, ForeignKey("store_orders.id", ondelete="CASCADE"), nullable=False, index=True)
+    item_id = Column(Integer, ForeignKey("store_items.id"), nullable=False)
+    item_name = Column(String, nullable=False)
+    item_type = Column(String, nullable=False)
+    variant = Column(String, nullable=True)
+    qty = Column(Integer, nullable=False, default=1)
+    unit_price = Column(Integer, nullable=False, default=0)
+    subtotal = Column(Integer, nullable=False, default=0)
+
+    order = relationship("StoreOrder", back_populates="items")
+    item = relationship("StoreItem")
+
+
+class StoreOrderStatusLog(Base):
+    __tablename__ = "store_order_status_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    order_id = Column(Integer, ForeignKey("store_orders.id", ondelete="CASCADE"), nullable=False, index=True)
+    from_status = Column(String, nullable=True)
+    to_status = Column(String, nullable=False)
+    notes = Column(Text, nullable=True)
+    changed_by = Column(String, nullable=True)
+    changed_at = Column(DateTime, default=datetime.utcnow)
+
+    order = relationship("StoreOrder", back_populates="status_logs")
+
+

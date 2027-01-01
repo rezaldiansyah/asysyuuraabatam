@@ -294,7 +294,7 @@
 <script setup lang="ts">
 import { useToast } from 'primevue/usetoast'
 
-definePageMeta({ layout: 'dashboard' })
+definePageMeta({ layout: 'finance' })
 
 const api = useApi()
 const toast = useToast()

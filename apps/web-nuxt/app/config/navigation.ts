@@ -58,10 +58,14 @@ export const navigation: MenuItem[] = [
         ],
     },
     {
-        label: 'Keuangan',
+        label: 'Keuangan & Treasury',
         icon: 'pi pi-wallet',
         key: 'keuangan',
-        to: '/dashboard/keuangan',
+        children: [
+            { label: 'Dashboard Keuangan', to: '/dashboard/keuangan', key: 'keuangan' },
+            { label: 'Tagihan SPP (CMS BSI)', to: '/dashboard/keuangan/tagihan', key: 'keuangan.tagihan' },
+            { label: 'Buku & Seragam', to: '/dashboard/keuangan/buku-seragam', key: 'keuangan.buku_seragam' },
+        ],
     },
     {
         label: 'Kepegawaian',
