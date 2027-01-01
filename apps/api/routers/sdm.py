@@ -231,9 +231,9 @@ async def print_employees_buku_induk_pdf(
 
         edu_str = "-"
         if emp.education_history:
-            sorted_edu = sorted(emp.education_history, key=lambda x: x.graduation_year or 0, reverse=True)
+            sorted_edu = sorted(emp.education_history, key=lambda x: x.tahun_lulus or 0, reverse=True)
             top_edu = sorted_edu[0]
-            edu_str = f"<b>{_esc(top_edu.level)}</b> {_esc(top_edu.major or '')}<br/><font color='#64748B' size='6.5'>{_esc(top_edu.institution)} ({top_edu.graduation_year or '-'})</font>"
+            edu_str = f"<b>{_esc(top_edu.tingkat)}</b> {_esc(top_edu.jurusan or '')}<br/><font color='#64748B' size='6.5'>{_esc(top_edu.institusi)} ({top_edu.tahun_lulus or '-'})</font>"
 
         contact_lines = []
         if emp.no_hp:
