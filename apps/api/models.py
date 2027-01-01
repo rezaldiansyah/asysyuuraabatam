@@ -142,6 +142,25 @@ class Student(Base):
     classroom = relationship("Classroom", back_populates="students")
     unit = relationship("Unit")
     scholarship = relationship("Scholarship")
+    enrollments = relationship("StudentEnrollment", back_populates="student", cascade="all, delete-orphan")
+
+
+class StudentEnrollment(Base):
+    __tablename__ = "student_enrollments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    student_id = Column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True)
+    classroom_id = Column(Integer, ForeignKey("classrooms.id", ondelete="SET NULL"), nullable=True, index=True)
+    academic_year_id = Column(Integer, ForeignKey("academic_years.id", ondelete="CASCADE"), nullable=False, index=True)
+    status = Column(String, default="ACTIVE")  # ACTIVE, PROMOTED, RETAINED, GRADUATED, MOVED
+    notes = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    # Relationships
+    student = relationship("Student", back_populates="enrollments")
+    classroom = relationship("Classroom")
+    academic_year = relationship("AcademicYear")
 
 class Subject(Base):
     __tablename__ = "subjects"

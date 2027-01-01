@@ -350,9 +350,9 @@ class StudentBase(BaseModel):
     birth_date: Optional[date] = None
     address: Optional[str] = None
     unit_id: int
-    unit_id: int
     current_classroom_id: Optional[int] = None
     scholarship_id: Optional[int] = None
+    status: Optional[StudentStatusEnum] = StudentStatusEnum.ACTIVE
 
 class StudentCreate(StudentBase):
     pass
@@ -361,6 +361,7 @@ class StudentUpdate(StudentBase):
     full_name: Optional[str] = None
     gender: Optional[GenderEnum] = None
     unit_id: Optional[int] = None
+    status: Optional[StudentStatusEnum] = None
 
 class Student(StudentBase):
     id: int

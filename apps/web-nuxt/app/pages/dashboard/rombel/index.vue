@@ -10,16 +10,24 @@
           </span>
         </div>
         <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Kelola data kelas, penugasan Wali Kelas, dan distribusi siswa per tingkat & unit sekolah.
+          Kelola data kelas, penugasan Wali Kelas, mapping siswa, dan kenaikan kelas per tahun ajaran.
         </p>
       </div>
-      <div class="flex items-center gap-2 self-stretch sm:self-auto">
+      <div class="flex flex-wrap items-center gap-2 self-stretch sm:self-auto">
         <NuxtLink to="/dashboard/jadwal">
           <Button severity="secondary" outlined size="small" class="text-xs">
             <i class="pi pi-calendar mr-1.5 text-xs"></i>
             Jadwal Pelajaran
           </Button>
         </NuxtLink>
+        <Button severity="info" outlined size="small" class="text-xs font-medium" @click="openAcademicYearModal">
+          <i class="pi pi-cog mr-1.5 text-xs"></i>
+          Atur Tahun Ajaran
+        </Button>
+        <Button severity="warning" outlined size="small" class="text-xs font-medium" @click="openPromotionDialog">
+          <i class="pi pi-arrow-circle-up mr-1.5 text-xs"></i>
+          Naik Kelas
+        </Button>
         <Button severity="success" size="small" class="text-xs font-medium" @click="openCreateDialog">
           <i class="pi pi-plus mr-1.5 text-xs"></i>
           Tambah Rombel
@@ -27,9 +35,40 @@
       </div>
     </div>
 
+    <!-- Active Academic Year Banner -->
+    <div
+      class="rounded-xl p-3.5 border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+      :class="isViewingOldYear
+        ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'
+        : 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'"
+    >
+      <div class="flex items-center gap-2.5">
+        <i :class="isViewingOldYear ? 'pi pi-history text-amber-600' : 'pi pi-calendar-check text-emerald-600'" class="text-base"></i>
+        <div>
+          <span class="font-semibold">
+            Tahun Ajaran Sedang Berjalan (Aktif):
+            <strong>{{ activeAcademicYear?.name || '-' }} - {{ activeAcademicYear?.semester || '-' }}</strong>
+          </span>
+          <span v-if="isViewingOldYear" class="block sm:inline sm:ml-2 text-[11px] opacity-90">
+            • Saat ini Anda sedang melihat/mengedit arsip tahun ajaran <strong>{{ selectedFilterYear?.name }}</strong>.
+          </span>
+          <span v-else class="block sm:inline sm:ml-2 text-[11px] opacity-80">
+            • Rombel semester Ganjil &amp; Genap pada tahun ajaran yang sama otomatis terhubung.
+          </span>
+        </div>
+      </div>
+      <button
+        v-if="isViewingOldYear && activeAcademicYear"
+        type="button"
+        class="text-xs font-bold underline hover:no-underline self-start sm:self-auto"
+        @click="filters.academic_year_id = activeAcademicYear.id; fetchClassrooms()"
+      >
+        Kembali ke Tahun Aktif
+      </button>
+    </div>
+
     <!-- Quick Stats Cards -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-      <!-- Total Rombel -->
       <div class="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex items-center gap-3">
         <div class="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-lg font-bold">
           <i class="pi pi-th-large"></i>
@@ -40,7 +79,6 @@
         </div>
       </div>
 
-      <!-- Total Siswa -->
       <div class="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex items-center gap-3">
         <div class="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center text-lg font-bold">
           <i class="pi pi-users"></i>
@@ -51,12 +89,11 @@
         </div>
       </div>
 
-      <!-- Wali Kelas Status -->
       <div class="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex items-center gap-3">
-        <div 
+        <div
           class="w-10 h-10 rounded-lg flex items-center justify-center text-lg font-bold"
-          :class="unassignedHomeroomCount === 0 
-            ? 'bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400' 
+          :class="unassignedHomeroomCount === 0
+            ? 'bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400'
             : 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400'"
         >
           <i :class="unassignedHomeroomCount === 0 ? 'pi pi-user-check' : 'pi pi-exclamation-triangle'"></i>
@@ -71,17 +108,16 @@
         </div>
       </div>
 
-      <!-- Tahun Ajaran -->
       <div class="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex items-center gap-3">
         <div class="w-10 h-10 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-600 dark:text-teal-400 flex items-center justify-center text-lg font-bold">
           <i class="pi pi-calendar"></i>
         </div>
         <div class="min-w-0">
           <div class="text-sm font-bold text-slate-800 dark:text-white truncate">
-            {{ activeAcademicYear?.name || '2025/2026' }}
+            {{ activeAcademicYear?.name || '-' }}
           </div>
           <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-            Semester {{ activeAcademicYear?.semester || 'Ganjil' }}
+            Semester {{ activeAcademicYear?.semester || '-' }}
           </div>
         </div>
       </div>
@@ -90,7 +126,6 @@
     <!-- Filter Bar -->
     <div class="bg-white dark:bg-slate-800 p-3 sm:p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm">
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <!-- Search -->
         <div class="relative w-full">
           <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
           <InputText
@@ -101,7 +136,6 @@
           />
         </div>
 
-        <!-- Tahun Ajaran Filter -->
         <Select
           v-model="filters.academic_year_id"
           :options="academicYears"
@@ -120,7 +154,6 @@
           </template>
         </Select>
 
-        <!-- Unit Filter -->
         <Select
           v-model="filters.unit_id"
           :options="units"
@@ -133,7 +166,6 @@
           @change="fetchClassrooms"
         />
 
-        <!-- Level / Tingkat Filter -->
         <Select
           v-model="filters.level"
           :options="levelOptions"
@@ -154,8 +186,8 @@
         :value="filteredClassrooms"
         :loading="loading"
         paginator
-        :rows="10"
-        :rowsPerPageOptions="[10, 20, 50]"
+        :rows="15"
+        :rowsPerPageOptions="[10, 15, 25, 50]"
         stripedRows
         removableSort
         class="p-datatable-sm text-xs sm:text-sm"
@@ -175,7 +207,6 @@
           </div>
         </template>
 
-        <!-- Nama Rombel & Tingkat -->
         <Column field="name" header="Nama Rombel (Kelas)" sortable>
           <template #body="{ data }">
             <div class="flex items-center gap-2.5 py-1">
@@ -194,7 +225,6 @@
           </template>
         </Column>
 
-        <!-- Unit Sekolah -->
         <Column field="unit.name" header="Unit Sekolah" sortable>
           <template #body="{ data }">
             <span
@@ -206,7 +236,6 @@
           </template>
         </Column>
 
-        <!-- Wali Kelas (Homeroom Teacher) -->
         <Column header="Wali Kelas" sortable>
           <template #body="{ data }">
             <div v-if="data.homeroom_teacher" class="flex items-center gap-2.5">
@@ -238,14 +267,13 @@
           </template>
         </Column>
 
-        <!-- Jumlah Siswa -->
-        <Column field="student_count" header="Siswa Terdaftar" sortable style="width: 140px">
+        <Column field="student_count" header="Siswa Terdaftar" sortable style="width: 150px">
           <template #body="{ data }">
             <button
               type="button"
               @click="viewClassroomStudents(data)"
               class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 transition"
-              title="Klik untuk melihat daftar siswa di kelas ini"
+              title="Klik untuk melihat & mapping siswa di kelas ini"
             >
               <i class="pi pi-users text-xs text-slate-400"></i>
               <span>{{ data.student_count || 0 }} Siswa</span>
@@ -253,7 +281,6 @@
           </template>
         </Column>
 
-        <!-- Tahun Ajaran -->
         <Column header="Tahun Ajaran" style="width: 150px">
           <template #body="{ data }">
             <div class="text-xs text-slate-600 dark:text-slate-300">
@@ -263,11 +290,10 @@
           </template>
         </Column>
 
-        <!-- Aksi -->
         <Column header="Aksi" style="width: 120px" :exportable="false">
           <template #body="{ data }">
             <div class="flex items-center gap-1">
-              <Button icon="pi pi-users" severity="info" size="small" text rounded class="!w-8 !h-8" title="Lihat Siswa" @click="viewClassroomStudents(data)" />
+              <Button icon="pi pi-users" severity="info" size="small" text rounded class="!w-8 !h-8" title="Kelola / Mapping Siswa" @click="viewClassroomStudents(data)" />
               <Button icon="pi pi-pencil" severity="secondary" size="small" text rounded class="!w-8 !h-8" title="Edit Rombel" @click="openEditDialog(data)" />
               <Button icon="pi pi-trash" severity="danger" size="small" text rounded class="!w-8 !h-8" title="Hapus Rombel" @click="confirmDelete(data)" />
             </div>
@@ -285,7 +311,6 @@
       @hide="resetForm"
     >
       <form @submit.prevent="submitForm" class="space-y-4 pt-2">
-        <!-- Unit Sekolah -->
         <div class="flex flex-col gap-1.5">
           <label class="text-xs font-semibold text-slate-700 dark:text-slate-300">
             Unit Sekolah <span class="text-rose-500">*</span>
@@ -303,7 +328,6 @@
           <small v-if="errors.unit_id" class="text-rose-500 text-[11px]">{{ errors.unit_id }}</small>
         </div>
 
-        <!-- Tingkat & Nama Kelas -->
         <div class="grid grid-cols-2 gap-3">
           <div class="flex flex-col gap-1.5">
             <label class="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -334,7 +358,6 @@
           </div>
         </div>
 
-        <!-- Tahun Ajaran -->
         <div class="flex flex-col gap-1.5">
           <label class="text-xs font-semibold text-slate-700 dark:text-slate-300">
             Tahun Ajaran <span class="text-rose-500">*</span>
@@ -349,7 +372,6 @@
           />
         </div>
 
-        <!-- Wali Kelas (Dropdown Guru dari Langkah 1) -->
         <div class="flex flex-col gap-1.5">
           <label class="text-xs font-semibold text-slate-700 dark:text-slate-300">
             Wali Kelas (Homeroom Teacher)
@@ -377,11 +399,10 @@
             </template>
           </Select>
           <p class="text-[11px] text-slate-400">
-            Daftar guru diambil langsung dari master Data Guru & Kepegawaian (SDM).
+            Daftar guru diambil langsung dari master Data Guru &amp; Kepegawaian (SDM).
           </p>
         </div>
 
-        <!-- Footer -->
         <div class="flex justify-end gap-2 pt-4 border-t border-slate-100 dark:border-slate-800">
           <Button type="button" label="Batal" severity="secondary" size="small" @click="showFormDialog = false" />
           <Button
@@ -396,37 +417,109 @@
       </form>
     </Dialog>
 
-    <!-- Students in Classroom Modal -->
+    <!-- Manage & Map Students in Classroom Modal -->
     <Dialog
       v-model:visible="showStudentsDialog"
-      :header="`Daftar Siswa - ${selectedClassroomForStudents?.name || 'Rombel'}`"
-      :style="{ width: '680px' }"
+      :header="`Kelola Siswa - ${selectedClassroomForStudents?.name || 'Rombel'}`"
+      :style="{ width: '780px', maxWidth: '95vw' }"
       modal
     >
       <div class="space-y-4 pt-2">
-        <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-100 dark:border-slate-700 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-100 dark:border-slate-700 text-xs">
           <div>
             <span class="text-slate-500">Unit:</span> <strong class="ml-1 text-slate-700 dark:text-slate-200">{{ selectedClassroomForStudents?.unit?.name }}</strong>
             <span class="mx-2 text-slate-300">•</span>
             <span class="text-slate-500">Wali Kelas:</span> <strong class="ml-1 text-slate-700 dark:text-slate-200">{{ selectedClassroomForStudents?.homeroom_teacher?.full_name || 'Belum Ditugaskan' }}</strong>
           </div>
-          <NuxtLink to="/dashboard/siswa">
-            <span class="text-emerald-600 dark:text-emerald-400 hover:underline font-semibold flex items-center gap-1">
-              <i class="pi pi-arrow-up-right text-[10px]"></i> Buka Data Siswa
-            </span>
-          </NuxtLink>
+          <Button
+            :label="showAssignPanel ? 'Tutup Panel Tambah' : '+ Masukkan Siswa ke Kelas'"
+            :severity="showAssignPanel ? 'secondary' : 'success'"
+            size="small"
+            class="text-xs"
+            @click="toggleAssignPanel"
+          />
         </div>
 
+        <!-- Panel Mapping Siswa yang Sudah Ada -->
+        <div v-if="showAssignPanel" class="p-4 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/20 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="text-xs font-bold text-emerald-800 dark:text-emerald-300">
+              Pilih Siswa untuk Dimasukkan ke Kelas {{ selectedClassroomForStudents?.name }}
+            </div>
+            <div class="flex items-center gap-2">
+              <label class="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300 cursor-pointer">
+                <input type="checkbox" v-model="onlyUnassigned" class="rounded" />
+                Hanya yang belum punya kelas
+              </label>
+            </div>
+          </div>
+
+          <div class="flex gap-2">
+            <InputText
+              v-model="candidateSearch"
+              placeholder="Cari nama / NIS / NISN siswa..."
+              size="small"
+              class="flex-1 text-xs"
+            />
+            <Button
+              :label="`Masukkan (${selectedCandidateIds.length})`"
+              icon="pi pi-check"
+              severity="success"
+              size="small"
+              class="text-xs"
+              :disabled="selectedCandidateIds.length === 0"
+              :loading="assigningStudents"
+              @click="submitAssignStudents"
+            />
+          </div>
+
+          <div class="max-h-56 overflow-y-auto border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800">
+            <div v-if="loadingCandidates" class="p-4 text-center text-xs text-slate-400">
+              <i class="pi pi-spin pi-spinner mr-1"></i> Memuat daftar siswa...
+            </div>
+            <div v-else-if="filteredCandidateStudents.length === 0" class="p-4 text-center text-xs text-slate-400">
+              Tidak ada siswa yang sesuai filter.
+            </div>
+            <label
+              v-for="st in filteredCandidateStudents"
+              :key="st.id"
+              class="flex items-center justify-between px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer text-xs"
+            >
+              <div class="flex items-center gap-2.5 min-w-0">
+                <input
+                  type="checkbox"
+                  :value="st.id"
+                  v-model="selectedCandidateIds"
+                  class="rounded text-emerald-600"
+                />
+                <div class="min-w-0">
+                  <div class="font-semibold text-slate-800 dark:text-white truncate">{{ st.full_name }}</div>
+                  <div class="text-[10px] text-slate-400">NIS: {{ st.nis || '-' }} • {{ st.gender === 'P' ? 'Perempuan' : 'Laki-laki' }}</div>
+                </div>
+              </div>
+              <span
+                class="px-2 py-0.5 rounded text-[10px] font-medium shrink-0"
+                :class="st.current_classroom_id ? 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300' : 'bg-amber-100 text-amber-800'"
+              >
+                {{ st.current_classroom_id ? `Kelas ID: ${st.current_classroom_id}` : 'Belum Ada Kelas' }}
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Existing Students in Classroom -->
         <DataTable
           :value="classroomStudents"
           :loading="loadingStudents"
           stripedRows
+          paginator
+          :rows="10"
           class="p-datatable-sm text-xs sm:text-sm"
           responsiveLayout="scroll"
         >
           <template #empty>
             <div class="text-center py-8 text-slate-500">
-              Belum ada siswa yang ditempatkan pada kelas ini.
+              Belum ada siswa yang ditempatkan pada kelas ini. Klik <strong>+ Masukkan Siswa ke Kelas</strong> di atas.
             </div>
           </template>
 
@@ -451,7 +544,7 @@
             </template>
           </Column>
 
-          <Column field="gender" header="L/P" style="width: 70px">
+          <Column field="gender" header="L/P" style="width: 65px">
             <template #body="{ data }">
               <span
                 class="px-2 py-0.5 rounded text-[11px] font-bold"
@@ -462,15 +555,209 @@
             </template>
           </Column>
 
-          <Column field="status" header="Status" style="width: 90px">
+          <Column field="status" header="Status" style="width: 85px">
             <template #body="{ data }">
               <Tag :value="data.status" severity="success" class="text-[10px]" />
             </template>
           </Column>
+
+          <Column header="Aksi" style="width: 80px">
+            <template #body="{ data }">
+              <Button
+                icon="pi pi-user-minus"
+                severity="danger"
+                text
+                size="small"
+                title="Keluarkan dari kelas ini"
+                @click="removeStudentFromClass(data)"
+              />
+            </template>
+          </Column>
         </DataTable>
 
-        <div class="flex justify-end pt-3 border-t border-slate-100 dark:border-slate-800">
+        <div class="flex justify-between items-center pt-3 border-t border-slate-100 dark:border-slate-800">
+          <NuxtLink to="/dashboard/siswa" class="text-xs text-emerald-600 hover:underline font-semibold">
+            Buka Master Data Siswa &rarr;
+          </NuxtLink>
           <Button label="Tutup" severity="secondary" size="small" @click="showStudentsDialog = false" />
+        </div>
+      </div>
+    </Dialog>
+
+    <!-- Academic Year Settings Modal -->
+    <Dialog
+      v-model:visible="showAcademicYearDialog"
+      header="Pengaturan Tahun Ajaran Berjalan"
+      :style="{ width: '560px', maxWidth: '95vw' }"
+      modal
+    >
+      <div class="space-y-4 pt-2 text-xs">
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+          <div class="text-slate-500">Tahun Ajaran Aktif Saat Ini:</div>
+          <div class="text-sm font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">
+            {{ activeAcademicYear?.name || '-' }} - Semester {{ activeAcademicYear?.semester || '-' }}
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="font-bold text-slate-700 dark:text-slate-200">Daftar Tahun Ajaran</div>
+          <div class="max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl">
+            <div v-for="y in academicYears" :key="y.id" class="flex items-center justify-between px-3 py-2.5">
+              <div>
+                <span class="font-semibold text-slate-800 dark:text-white">{{ y.name }} - {{ y.semester }}</span>
+                <span v-if="y.is_active" class="ml-2 px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">Aktif</span>
+              </div>
+              <Button
+                v-if="!y.is_active"
+                label="Aktifkan"
+                size="small"
+                severity="success"
+                outlined
+                class="!py-1 !px-2.5 text-[11px]"
+                @click="activateYear(y.id)"
+              />
+            </div>
+          </div>
+        </div>
+
+        <form @submit.prevent="createNewAcademicYear" class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 space-y-3">
+          <div class="font-bold text-slate-700 dark:text-slate-200">Tambah Tahun Ajaran Baru</div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <InputText v-model="newYearForm.name" placeholder="Contoh: 2027/2028" size="small" class="text-xs" />
+            <Select
+              v-model="newYearForm.semester"
+              :options="['Ganjil', 'Genap']"
+              size="small"
+              class="text-xs"
+            />
+          </div>
+          <div class="flex items-center justify-between">
+            <label class="flex items-center gap-1.5 cursor-pointer">
+              <input type="checkbox" v-model="newYearForm.is_active" class="rounded" />
+              <span>Langsung jadikan tahun ajaran aktif</span>
+            </label>
+            <Button type="submit" label="Tambah" icon="pi pi-plus" size="small" :loading="savingYear" />
+          </div>
+        </form>
+      </div>
+    </Dialog>
+
+    <!-- 1-Screen Smart Promotion Modal (Naik Kelas) -->
+    <Dialog
+      v-model:visible="showPromotionDialog"
+      header="Naik Kelas Otomatis (1 Tahun Ajaran)"
+      :style="{ width: '880px', maxWidth: '96vw' }"
+      modal
+    >
+      <div class="space-y-4 pt-2 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700">
+          <div class="flex flex-col gap-1">
+            <label class="font-semibold text-slate-600 dark:text-slate-300">Dari Tahun Ajaran</label>
+            <Select
+              v-model="promoSourceYearId"
+              :options="academicYears"
+              optionLabel="label"
+              optionValue="id"
+              size="small"
+              class="w-full text-xs"
+            />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="font-semibold text-slate-600 dark:text-slate-300">Ke Tahun Ajaran Baru</label>
+            <Select
+              v-model="promoTargetYearId"
+              :options="academicYears"
+              optionLabel="label"
+              optionValue="id"
+              size="small"
+              class="w-full text-xs"
+            />
+          </div>
+          <Button
+            label="Muat Peta Kenaikan"
+            icon="pi pi-sync"
+            severity="info"
+            size="small"
+            :loading="loadingPromoPreview"
+            @click="loadPromotionPreview"
+          />
+        </div>
+
+        <DataTable
+          :value="promoItems"
+          :loading="loadingPromoPreview"
+          stripedRows
+          class="p-datatable-sm text-xs"
+          responsiveLayout="scroll"
+        >
+          <template #empty>
+            <div class="text-center py-8 text-slate-400">
+              Pilih tahun ajaran asal dan tujuan yang berbeda, lalu klik <strong>Muat Peta Kenaikan</strong>.
+            </div>
+          </template>
+
+          <Column header="Unit" style="width: 110px">
+            <template #body="{ data }">
+              <span class="font-semibold">{{ data.unit_code || data.unit_name }}</span>
+            </template>
+          </Column>
+
+          <Column header="Kelas Asal" style="width: 130px">
+            <template #body="{ data }">
+              <div class="font-bold text-slate-800 dark:text-white">{{ data.source_classroom_name }}</div>
+              <div class="text-[10px] text-slate-400">{{ data.active_student_count }} siswa aktif</div>
+            </template>
+          </Column>
+
+          <Column header="Aksi" style="width: 145px">
+            <template #body="{ data }">
+              <Select
+                v-model="data.action"
+                :options="promoActionOptions"
+                optionLabel="label"
+                optionValue="value"
+                size="small"
+                class="w-full text-xs"
+              />
+            </template>
+          </Column>
+
+          <Column header="Kelas Tujuan (Otomatis dibuat jika belum ada)">
+            <template #body="{ data }">
+              <div v-if="data.action === 'PROMOTE'" class="flex items-center gap-2">
+                <InputText
+                  v-model="data.target_classroom_name"
+                  placeholder="Nama kelas tujuan"
+                  size="small"
+                  class="w-40 text-xs"
+                />
+                <span class="text-[10px] text-slate-400">Tingkat {{ data.target_level }}</span>
+              </div>
+              <span v-else-if="data.action === 'GRADUATE'" class="px-2 py-1 rounded bg-emerald-100 text-emerald-800 text-[11px] font-semibold">
+                Status siswa diubah ke LULUS (GRADUATED)
+              </span>
+              <span v-else class="text-slate-400 italic">Dilewati</span>
+            </template>
+          </Column>
+        </DataTable>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-slate-700">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" v-model="promoActivateTarget" class="rounded" />
+            <span>Aktifkan tahun ajaran tujuan setelah proses selesai</span>
+          </label>
+          <div class="flex gap-2">
+            <Button label="Batal" severity="secondary" size="small" @click="showPromotionDialog = false" />
+            <Button
+              label="Jalankan Naik Kelas"
+              icon="pi pi-check"
+              severity="success"
+              size="small"
+              :disabled="promoItems.length === 0"
+              :loading="executingPromo"
+              @click="executePromotion"
+            />
+          </div>
         </div>
       </div>
     </Dialog>
@@ -507,12 +794,45 @@ const selectedClassroomForStudents = ref<any>(null)
 const classroomStudents = ref<any[]>([])
 const loadingStudents = ref(false)
 
+// Mapping existing students into classroom
+const showAssignPanel = ref(false)
+const candidateStudents = ref<any[]>([])
+const loadingCandidates = ref(false)
+const assigningStudents = ref(false)
+const candidateSearch = ref('')
+const onlyUnassigned = ref(true)
+const selectedCandidateIds = ref<number[]>([])
+
+// Academic year modal
+const showAcademicYearDialog = ref(false)
+const savingYear = ref(false)
+const newYearForm = reactive({
+  name: '',
+  semester: 'Ganjil',
+  is_active: false,
+})
+
+// Promotion modal
+const showPromotionDialog = ref(false)
+const promoSourceYearId = ref<number | null>(null)
+const promoTargetYearId = ref<number | null>(null)
+const promoItems = ref<any[]>([])
+const loadingPromoPreview = ref(false)
+const executingPromo = ref(false)
+const promoActivateTarget = ref(false)
+
+const promoActionOptions = [
+  { label: 'Naik Kelas', value: 'PROMOTE' },
+  { label: 'Luluskan', value: 'GRADUATE' },
+  { label: 'Lewati', value: 'SKIP' },
+]
+
 // Filters
 const filters = reactive({
   search: '',
   academic_year_id: null as number | null,
   unit_id: null as number | null,
-  level: null as number | null
+  level: null as number | null,
 })
 
 // Form
@@ -521,16 +841,17 @@ const form = reactive({
   level: null as number | null,
   unit_id: null as number | null,
   academic_year_id: null as number | null,
-  homeroom_teacher_id: null as number | null
+  homeroom_teacher_id: null as number | null,
 })
 
 const errors = reactive({
   name: '',
   level: '',
-  unit_id: ''
+  unit_id: '',
 })
 
 const levelOptions = [
+  { label: 'Kelompok Bermain (KB)', value: 0 },
   { label: 'Tingkat 1', value: 1 },
   { label: 'Tingkat 2', value: 2 },
   { label: 'Tingkat 3', value: 3 },
@@ -545,6 +866,15 @@ const levelOptions = [
 // Computeds
 const activeAcademicYear = computed(() => {
   return academicYears.value.find(y => y.is_active) || academicYears.value[0]
+})
+
+const selectedFilterYear = computed(() => {
+  return academicYears.value.find(y => y.id === filters.academic_year_id)
+})
+
+const isViewingOldYear = computed(() => {
+  if (!activeAcademicYear.value || !selectedFilterYear.value) return false
+  return activeAcademicYear.value.name !== selectedFilterYear.value.name
 })
 
 const totalStudentsInClasses = computed(() => {
@@ -568,25 +898,41 @@ const availableLevelsForUnit = computed(() => {
     return [
       { label: 'Kelompok Bermain (KB)', value: 0 },
       { label: 'Kelompok A (TK-A)', value: 1 },
-      { label: 'Kelompok B (TK-B)', value: 2 }
+      { label: 'Kelompok B (TK-B)', value: 2 },
     ]
   } else if (code.includes('SMP')) {
     return [
       { label: 'Kelas 7', value: 7 },
       { label: 'Kelas 8', value: 8 },
-      { label: 'Kelas 9', value: 9 }
+      { label: 'Kelas 9', value: 9 },
     ]
   } else {
-    // Default SDIT (1 - 6)
     return [
       { label: 'Kelas 1', value: 1 },
       { label: 'Kelas 2', value: 2 },
       { label: 'Kelas 3', value: 3 },
       { label: 'Kelas 4', value: 4 },
       { label: 'Kelas 5', value: 5 },
-      { label: 'Kelas 6', value: 6 }
+      { label: 'Kelas 6', value: 6 },
     ]
   }
+})
+
+const filteredCandidateStudents = computed(() => {
+  const existingIds = new Set(classroomStudents.value.map(s => s.id))
+  const q = candidateSearch.value.toLowerCase().trim()
+  return candidateStudents.value.filter(s => {
+    if (existingIds.has(s.id)) return false
+    if (s.status && s.status !== 'ACTIVE') return false
+    if (onlyUnassigned.value && s.current_classroom_id) return false
+    if (q) {
+      const mName = (s.full_name || '').toLowerCase().includes(q)
+      const mNis = (s.nis || '').toLowerCase().includes(q)
+      const mNisn = (s.nisn || '').toLowerCase().includes(q)
+      if (!mName && !mNis && !mNisn) return false
+    }
+    return true
+  })
 })
 
 function formatLevelDisplay(level: number, unitCodeOrName?: string) {
@@ -615,7 +961,6 @@ function formatLevelSubtitle(level: number, unitCodeOrName?: string) {
 
 const filteredTeachersForUnit = computed(() => {
   if (!form.unit_id) return teachers.value
-  // Prioritize teachers of the same unit, but still allow selecting any active teacher
   return [...teachers.value].sort((a, b) => {
     if (a.unit_id === form.unit_id && b.unit_id !== form.unit_id) return -1
     if (a.unit_id !== form.unit_id && b.unit_id === form.unit_id) return 1
@@ -632,7 +977,7 @@ const filteredClassrooms = computed(() => {
       if (!matchName && !matchTeacher) return false
     }
     if (filters.unit_id && c.unit_id !== filters.unit_id) return false
-    if (filters.level && c.level !== filters.level) return false
+    if (filters.level !== null && filters.level !== undefined && c.level !== filters.level) return false
     return true
   })
 })
@@ -653,7 +998,7 @@ async function fetchClassrooms() {
     const params: any = {}
     if (filters.academic_year_id) params.academic_year_id = filters.academic_year_id
     if (filters.unit_id) params.unit_id = filters.unit_id
-    if (filters.level) params.level = filters.level
+    if (filters.level !== null && filters.level !== undefined) params.level = filters.level
 
     const data = await api.get<any[]>('/academic/classrooms', { params })
     classrooms.value = data || []
@@ -665,7 +1010,6 @@ async function fetchClassrooms() {
   }
 }
 
-// Fetch Units
 async function fetchUnits() {
   try {
     units.value = await api.get<any[]>('/units')
@@ -674,16 +1018,14 @@ async function fetchUnits() {
   }
 }
 
-// Fetch Academic Years
 async function fetchAcademicYears() {
   try {
     const data = await api.get<any[]>('/academic/years')
     academicYears.value = (data || []).map(y => ({
       ...y,
-      label: `${y.name} - ${y.semester}${y.is_active ? ' (Aktif)' : ''}`
+      label: `${y.name} - ${y.semester}${y.is_active ? ' (Aktif)' : ''}`,
     }))
 
-    // Auto set filter to active academic year
     const active = academicYears.value.find(y => y.is_active)
     if (active && !filters.academic_year_id) {
       filters.academic_year_id = active.id
@@ -693,7 +1035,6 @@ async function fetchAcademicYears() {
   }
 }
 
-// Fetch Teachers
 async function fetchTeachers() {
   try {
     teachers.value = await api.get<any[]>('/academic/teachers')
@@ -703,10 +1044,9 @@ async function fetchTeachers() {
 }
 
 function onUnitChange() {
-  // Reset level if outside valid levels for unit
   const validLevels = availableLevelsForUnit.value.map(l => l.value)
-  if (form.level && !validLevels.includes(form.level)) {
-    form.level = validLevels[0] || null
+  if (form.level === null || form.level === undefined || !validLevels.includes(form.level)) {
+    form.level = validLevels.length > 0 ? validLevels[0] : null
   }
 }
 
@@ -715,8 +1055,8 @@ function openCreateDialog() {
   resetForm()
   form.academic_year_id = filters.academic_year_id || activeAcademicYear.value?.id || null
   if (units.value.length > 0) {
-    form.unit_id = units.value[0].id
-    form.level = availableLevelsForUnit.value[0]?.value || 1
+    form.unit_id = filters.unit_id || units.value[0].id
+    form.level = availableLevelsForUnit.value[0]?.value ?? 1
   }
   showFormDialog.value = true
 }
@@ -746,18 +1086,17 @@ function resetForm() {
   errors.unit_id = ''
 }
 
-// Submit Create / Edit
 async function submitForm() {
   errors.name = ''
   errors.level = ''
   errors.unit_id = ''
 
   let valid = true
-  if (!form.name || form.name.trim().length < 2) {
-    errors.name = 'Nama kelas minimal 2 karakter.'
+  if (!form.name || form.name.trim().length < 1) {
+    errors.name = 'Nama kelas wajib diisi.'
     valid = false
   }
-  if (!form.level) {
+  if (form.level === null || form.level === undefined) {
     errors.level = 'Tingkat wajib dipilih.'
     valid = false
   }
@@ -775,7 +1114,7 @@ async function submitForm() {
       level: form.level,
       unit_id: form.unit_id,
       academic_year_id: form.academic_year_id,
-      homeroom_teacher_id: form.homeroom_teacher_id || null
+      homeroom_teacher_id: form.homeroom_teacher_id || null,
     }
 
     if (editingClassroom.value) {
@@ -796,14 +1135,20 @@ async function submitForm() {
   }
 }
 
-// View Students in Classroom
+// View & Map Students in Classroom
 async function viewClassroomStudents(classroom: any) {
   selectedClassroomForStudents.value = classroom
   showStudentsDialog.value = true
+  showAssignPanel.value = false
+  selectedCandidateIds.value = []
+  candidateSearch.value = ''
+  await reloadClassroomStudents(classroom.id)
+}
+
+async function reloadClassroomStudents(classroomId: number) {
   loadingStudents.value = true
-  classroomStudents.value = []
   try {
-    const detail = await api.get<any>(`/academic/classrooms/${classroom.id}`)
+    const detail = await api.get<any>(`/academic/classrooms/${classroomId}`)
     classroomStudents.value = detail.students || []
   } catch (error) {
     console.error('Failed to load students in classroom:', error)
@@ -813,7 +1158,151 @@ async function viewClassroomStudents(classroom: any) {
   }
 }
 
-// Confirm Delete
+async function toggleAssignPanel() {
+  showAssignPanel.value = !showAssignPanel.value
+  if (showAssignPanel.value && selectedClassroomForStudents.value) {
+    loadingCandidates.value = true
+    try {
+      const unitId = selectedClassroomForStudents.value.unit_id
+      candidateStudents.value = await api.get<any[]>('/academic/students', {
+        params: { unit_id: unitId, limit: 1000 },
+      })
+    } catch {
+      toast.add({ severity: 'error', summary: 'Gagal', detail: 'Gagal memuat daftar siswa unit', life: 3000 })
+    } finally {
+      loadingCandidates.value = false
+    }
+  }
+}
+
+async function submitAssignStudents() {
+  if (!selectedClassroomForStudents.value || selectedCandidateIds.value.length === 0) return
+  assigningStudents.value = true
+  try {
+    const res: any = await api.post(`/academic/classrooms/${selectedClassroomForStudents.value.id}/students`, {
+      student_ids: selectedCandidateIds.value,
+    })
+    toast.add({ severity: 'success', summary: 'Berhasil', detail: res?.message || 'Siswa berhasil dimasukkan ke kelas', life: 3000 })
+    selectedCandidateIds.value = []
+    await reloadClassroomStudents(selectedClassroomForStudents.value.id)
+    fetchClassrooms()
+  } catch (err: any) {
+    toast.add({ severity: 'error', summary: 'Gagal', detail: err?.data?.detail || 'Gagal memetakan siswa', life: 4000 })
+  } finally {
+    assigningStudents.value = false
+  }
+}
+
+async function removeStudentFromClass(student: any) {
+  if (!selectedClassroomForStudents.value) return
+  if (!confirm(`Keluarkan "${student.full_name}" dari kelas ${selectedClassroomForStudents.value.name}?`)) return
+  try {
+    await api.delete(`/academic/classrooms/${selectedClassroomForStudents.value.id}/students/${student.id}`)
+    toast.add({ severity: 'success', summary: 'Berhasil', detail: `${student.full_name} dikeluarkan dari kelas.`, life: 3000 })
+    await reloadClassroomStudents(selectedClassroomForStudents.value.id)
+    fetchClassrooms()
+  } catch (err: any) {
+    toast.add({ severity: 'error', summary: 'Gagal', detail: err?.data?.detail || 'Gagal mengeluarkan siswa', life: 4000 })
+  }
+}
+
+// Academic Year Management
+function openAcademicYearModal() {
+  showAcademicYearDialog.value = true
+}
+
+async function activateYear(yearId: number) {
+  try {
+    await api.put(`/academic/years/${yearId}/activate`, null, { params: { mode: 'manual' } })
+    toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Tahun ajaran aktif diperbarui', life: 3000 })
+    await fetchAcademicYears()
+    filters.academic_year_id = yearId
+    fetchClassrooms()
+  } catch (err: any) {
+    toast.add({ severity: 'error', summary: 'Gagal', detail: err?.data?.detail || 'Gagal mengaktifkan tahun ajaran', life: 4000 })
+  }
+}
+
+async function createNewAcademicYear() {
+  if (!newYearForm.name.trim()) return
+  savingYear.value = true
+  try {
+    await api.post('/academic/years', {
+      name: newYearForm.name.trim(),
+      semester: newYearForm.semester,
+      is_active: newYearForm.is_active,
+    })
+    toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Tahun ajaran baru ditambahkan', life: 3000 })
+    newYearForm.name = ''
+    await fetchAcademicYears()
+  } catch (err: any) {
+    toast.add({ severity: 'error', summary: 'Gagal', detail: err?.data?.detail || 'Gagal menambah tahun ajaran', life: 4000 })
+  } finally {
+    savingYear.value = false
+  }
+}
+
+// Smart Promotion (Naik Kelas)
+function openPromotionDialog() {
+  promoSourceYearId.value = filters.academic_year_id || activeAcademicYear.value?.id || null
+  promoTargetYearId.value = null
+  promoItems.value = []
+  showPromotionDialog.value = true
+}
+
+async function loadPromotionPreview() {
+  if (!promoSourceYearId.value || !promoTargetYearId.value) {
+    toast.add({ severity: 'warn', summary: 'Perhatian', detail: 'Pilih Tahun Ajaran Asal dan Tujuan terlebih dahulu.', life: 3000 })
+    return
+  }
+  loadingPromoPreview.value = true
+  try {
+    const res: any = await api.get('/academic/promotion/preview', {
+      params: {
+        source_year_id: promoSourceYearId.value,
+        target_year_id: promoTargetYearId.value,
+      },
+    })
+    promoItems.value = res?.items || []
+  } catch (err: any) {
+    toast.add({ severity: 'error', summary: 'Gagal', detail: err?.data?.detail || 'Gagal memuat peta kenaikan kelas', life: 4000 })
+  } finally {
+    loadingPromoPreview.value = false
+  }
+}
+
+async function executePromotion() {
+  if (!promoSourceYearId.value || !promoTargetYearId.value || promoItems.value.length === 0) return
+  if (!confirm('Jalankan proses Naik Kelas untuk seluruh rombel di atas?')) return
+  executingPromo.value = true
+  try {
+    const res: any = await api.post('/academic/promotion/execute', {
+      source_year_id: promoSourceYearId.value,
+      target_year_id: promoTargetYearId.value,
+      activate_target_year: promoActivateTarget.value,
+      mappings: promoItems.value.map(item => ({
+        source_classroom_id: item.source_classroom_id,
+        action: item.action,
+        target_classroom_id: item.target_classroom_id,
+        target_classroom_name: item.target_classroom_name,
+        target_level: item.target_level,
+        excluded_student_ids: [],
+      })),
+    })
+    toast.add({ severity: 'success', summary: 'Berhasil', detail: res?.message || 'Kenaikan kelas berhasil diproses', life: 5000 })
+    showPromotionDialog.value = false
+    await fetchAcademicYears()
+    if (promoActivateTarget.value && promoTargetYearId.value) {
+      filters.academic_year_id = promoTargetYearId.value
+    }
+    fetchClassrooms()
+  } catch (err: any) {
+    toast.add({ severity: 'error', summary: 'Gagal', detail: err?.data?.detail || 'Gagal menjalankan proses naik kelas', life: 5000 })
+  } finally {
+    executingPromo.value = false
+  }
+}
+
 function confirmDelete(classroom: any) {
   confirm.require({
     message: `Apakah Anda yakin ingin menghapus rombel "${classroom.name}"? Pastikan tidak ada siswa atau jadwal yang terikat.`,
@@ -831,7 +1320,7 @@ function confirmDelete(classroom: any) {
         const msg = error?.data?.detail || 'Gagal menghapus rombel'
         toast.add({ severity: 'error', summary: 'Perhatian', detail: msg, life: 5000 })
       }
-    }
+    },
   })
 }
 
@@ -839,7 +1328,7 @@ onMounted(async () => {
   await Promise.all([
     fetchAcademicYears(),
     fetchUnits(),
-    fetchTeachers()
+    fetchTeachers(),
   ])
   fetchClassrooms()
 })

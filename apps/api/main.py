@@ -78,13 +78,14 @@ app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 app.include_router(ppdb.router)
 app.include_router(marketing.router)
 
-from routers import internal, sdm, schedule_import, meeting, tasks, backup
+from routers import internal, sdm, schedule_import, meeting, tasks, backup, academic_promotion
 app.include_router(internal.router)
 app.include_router(sdm.router)
 app.include_router(schedule_import.router)
 app.include_router(meeting.router)
 app.include_router(tasks.router)
 app.include_router(backup.router)
+app.include_router(academic_promotion.router)
 
 def run_employee_photos_migration(db: Session) -> dict:
     """
@@ -1428,8 +1429,35 @@ async def delete_unit(
 from typing import List
 
 @app.get("/academic/students", response_model=List[schemas.Student])
-async def get_students(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
-    students = db.query(models.Student).offset(skip).limit(limit).all()
+async def get_students(
+    unit_id: Optional[int] = None,
+    classroom_id: Optional[int] = None,
+    unassigned: Optional[bool] = None,
+    status: Optional[str] = None,
+    search: Optional[str] = None,
+    skip: int = 0,
+    limit: int = 1000,
+    db: Session = Depends(get_db)
+):
+    query = db.query(models.Student)
+    if unit_id:
+        query = query.filter(models.Student.unit_id == unit_id)
+    if classroom_id:
+        query = query.filter(models.Student.current_classroom_id == classroom_id)
+    if unassigned:
+        query = query.filter(models.Student.current_classroom_id.is_(None))
+    if status:
+        query = query.filter(models.Student.status == status)
+    if search:
+        s = f"%{search.strip()}%"
+        query = query.filter(
+            or_(
+                models.Student.full_name.ilike(s),
+                models.Student.nis.ilike(s),
+                models.Student.nisn.ilike(s),
+            )
+        )
+    students = query.order_by(models.Student.full_name.asc()).offset(skip).limit(limit).all()
     return students
 
 @app.post("/academic/students", response_model=schemas.Student)
@@ -1539,7 +1567,15 @@ async def get_classrooms(
         query = query.filter(models.Classroom.unit_id == unit_id)
         
     if academic_year_id:
-        query = query.filter(models.Classroom.academic_year_id == academic_year_id)
+        # Share classrooms across Ganjil & Genap of the same Academic Year (e.g., '2026/2027')
+        ay_row = db.query(models.AcademicYear).filter(models.AcademicYear.id == academic_year_id).first()
+        if ay_row:
+            same_year_ids = [
+                y.id for y in db.query(models.AcademicYear).filter(models.AcademicYear.name == ay_row.name).all()
+            ]
+            query = query.filter(models.Classroom.academic_year_id.in_(same_year_ids))
+        else:
+            query = query.filter(models.Classroom.academic_year_id == academic_year_id)
 
     if level:
         query = query.filter(models.Classroom.level == level)
@@ -1588,12 +1624,23 @@ async def create_classroom(classroom: schemas.ClassroomCreate, db: Session = Dep
         if active_year:
             target_ay_id = active_year.id
 
-    # Check duplication of name within same unit & academic year
-    existing = db.query(models.Classroom).filter(
-        models.Classroom.name == classroom.name,
-        models.Classroom.unit_id == classroom.unit_id,
-        models.Classroom.academic_year_id == target_ay_id
-    ).first()
+    # Check duplication of name within same unit & academic year (Ganjil/Genap shared)
+    ay_row = db.query(models.AcademicYear).filter(models.AcademicYear.id == target_ay_id).first() if target_ay_id else None
+    if ay_row:
+        same_year_ids = [
+            y.id for y in db.query(models.AcademicYear).filter(models.AcademicYear.name == ay_row.name).all()
+        ]
+        existing = db.query(models.Classroom).filter(
+            models.Classroom.name == classroom.name,
+            models.Classroom.unit_id == classroom.unit_id,
+            models.Classroom.academic_year_id.in_(same_year_ids)
+        ).first()
+    else:
+        existing = db.query(models.Classroom).filter(
+            models.Classroom.name == classroom.name,
+            models.Classroom.unit_id == classroom.unit_id,
+            models.Classroom.academic_year_id == target_ay_id
+        ).first()
     if existing:
         raise HTTPException(status_code=400, detail=f"Rombel dengan nama '{classroom.name}' sudah terdaftar pada tahun ajaran ini.")
 
@@ -2291,7 +2338,18 @@ async def get_schedules(
     if teacher_id:
         query = query.filter(models.Schedule.teacher_id == teacher_id)
     if academic_year_id:
-        query = query.filter(models.Schedule.academic_year_id == academic_year_id)
+        has_exact = db.query(models.Schedule.id).filter(models.Schedule.academic_year_id == academic_year_id).first()
+        if has_exact:
+            query = query.filter(models.Schedule.academic_year_id == academic_year_id)
+        else:
+            ay_row = db.query(models.AcademicYear).filter(models.AcademicYear.id == academic_year_id).first()
+            if ay_row:
+                same_year_ids = [
+                    y.id for y in db.query(models.AcademicYear).filter(models.AcademicYear.name == ay_row.name).all()
+                ]
+                query = query.filter(models.Schedule.academic_year_id.in_(same_year_ids))
+            else:
+                query = query.filter(models.Schedule.academic_year_id == academic_year_id)
     if day:
         query = query.filter(models.Schedule.day == day.upper())
     if unit_id:

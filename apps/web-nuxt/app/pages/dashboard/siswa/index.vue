@@ -328,7 +328,7 @@ const errors = reactive({
 async function fetchStudents() {
   loading.value = true
   try {
-    students.value = await api.get<any[]>('/academic/students')
+    students.value = await api.get<any[]>('/academic/students', { params: { limit: 1000 } })
   } catch (error) {
     console.error('Failed to fetch students:', error)
   } finally {
