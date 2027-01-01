@@ -8,7 +8,8 @@
           <span class="font-medium text-slate-700 dark:text-slate-200">Total: {{ employees.length }} pegawai</span>
         </p>
       </div>
-      <div class="flex gap-2">
+      <div class="flex flex-wrap gap-2">
+        <Button label="Print Buku Induk" icon="pi pi-print" severity="info" outlined size="small" @click="printBukuInduk" />
         <Button label="Import Data" icon="pi pi-upload" severity="secondary" outlined size="small" @click="showImportDialog = true" />
         <Button label="Tambah Pegawai" icon="pi pi-plus" size="small" @click="showAddDialog = true" />
       </div>
@@ -603,5 +604,18 @@ const submitForm = async () => {
 const closeSuccessDialog = () => {
   showSuccessDialog.value = false
   successInfo.value = null
+}
+
+const printBukuInduk = () => {
+  const params = new URLSearchParams()
+  if (filters.search) params.append('search', filters.search)
+  if (filters.unit_id) params.append('unit_id', String(filters.unit_id))
+  if (filters.employee_type) params.append('employee_type', filters.employee_type)
+  if (filters.is_active !== null && filters.is_active !== undefined) {
+    params.append('is_active', String(filters.is_active))
+  }
+  const baseUrl = (config.public.apiBase || '').replace(/\/$/, '')
+  const qs = params.toString()
+  window.open(`${baseUrl}/sdm/employees/print-pdf${qs ? `?${qs}` : ''}`, '_blank')
 }
 </script>

@@ -40,7 +40,7 @@
           class="inline-flex items-center gap-2 px-3.5 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-semibold text-xs shadow-sm transition"
         >
           <i class="pi pi-chart-bar text-slate-500"></i>
-          Rekap Bulanan
+          Rekap &amp; Filter Tanggal (26–25)
         </NuxtLink>
       </div>
     </div>

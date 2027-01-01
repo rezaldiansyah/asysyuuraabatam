@@ -70,6 +70,237 @@ async def get_employees(
         
     return query.all()
 
+
+@router.get("/employees/print-pdf")
+async def print_employees_buku_induk_pdf(
+    unit_id: Optional[int] = None,
+    employee_type: Optional[str] = None,
+    is_active: Optional[bool] = None,
+    search: Optional[str] = None,
+    db: Session = Depends(get_db),
+):
+    """Generate landscape A4 PDF 'Buku Induk Guru & Karyawan' for printing/archiving."""
+    import html as pyhtml
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from letterhead import get_letterhead_flowables
+
+    query = db.query(models.Employee).options(
+        joinedload(models.Employee.user),
+        joinedload(models.Employee.unit),
+        joinedload(models.Employee.education_history),
+    )
+
+    if unit_id:
+        query = query.filter(models.Employee.unit_id == unit_id)
+    if employee_type:
+        query = query.filter(models.Employee.employee_type == employee_type)
+    if is_active is not None:
+        if is_active:
+            query = query.filter(or_(models.Employee.is_active == True, models.Employee.is_active.is_(None)))
+        else:
+            query = query.filter(models.Employee.is_active == False)
+    if search:
+        query = query.filter(
+            or_(
+                models.Employee.nama_lengkap.ilike(f"%{search}%"),
+                models.Employee.nik_kepegawaian.ilike(f"%{search}%"),
+            )
+        )
+
+    employees = query.order_by(models.Employee.unit_id.asc(), models.Employee.nama_lengkap.asc()).all()
+
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=landscape(A4),
+        rightMargin=28,
+        leftMargin=28,
+        topMargin=24,
+        bottomMargin=24,
+    )
+
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(
+        "BukuIndukTitle",
+        parent=styles["Normal"],
+        fontName="Helvetica-Bold",
+        fontSize=12,
+        leading=15,
+        alignment=1,
+        textColor=colors.HexColor("#0F172A"),
+    )
+    sub_style = ParagraphStyle(
+        "BukuIndukSub",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=8.5,
+        leading=11,
+        alignment=1,
+        textColor=colors.HexColor("#475569"),
+    )
+    th_style = ParagraphStyle(
+        "BukuIndukTH",
+        parent=styles["Normal"],
+        fontName="Helvetica-Bold",
+        fontSize=7.5,
+        leading=9.5,
+        textColor=colors.HexColor("#0F172A"),
+    )
+    td_style = ParagraphStyle(
+        "BukuIndukTD",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=7.5,
+        leading=9.8,
+        textColor=colors.HexColor("#1E293B"),
+    )
+
+    elements = []
+    # Landscape A4 width = 841.89pt - 56pt margins = ~785pt
+    printable_w = 785
+    kop = get_letterhead_flowables(
+        db=db,
+        unit_id=unit_id,
+        scope="unit" if unit_id else "yayasan_global",
+        printable_width=printable_w,
+    )
+    elements.extend(kop)
+
+    unit_label = "Semua Unit"
+    if unit_id:
+        u_obj = db.query(models.Unit).filter(models.Unit.id == unit_id).first()
+        if u_obj:
+            unit_label = u_obj.name
+    status_label = "Aktif" if is_active is True else ("Nonaktif" if is_active is False else "Semua Status")
+    type_label = employee_type.upper() if employee_type else "Semua Jenis"
+    printed_str = get_wib_now().strftime("%d/%m/%Y %H:%M WIB")
+
+    elements.append(Paragraph("BUKU INDUK GURU &amp; KARYAWAN", title_style))
+    elements.append(
+        Paragraph(
+            pyhtml.escape(f"Unit: {unit_label}  |  Jenis: {type_label}  |  Status: {status_label}  |  Total: {len(employees)} Pegawai"),
+            sub_style,
+        )
+    )
+    elements.append(Spacer(1, 8))
+
+    table_data = [[
+        Paragraph("No", th_style),
+        Paragraph("NIK / NUPTK / NIP", th_style),
+        Paragraph("Nama Lengkap &amp; TTL", th_style),
+        Paragraph("L/P", th_style),
+        Paragraph("Jabatan &amp; Unit", th_style),
+        Paragraph("Status &amp; TMT", th_style),
+        Paragraph("Pendidikan Terakhir", th_style),
+        Paragraph("Kontak &amp; Alamat", th_style),
+    ]]
+
+    def _esc(val: Any) -> str:
+        return pyhtml.escape(str(val or "-"))
+
+    for idx, emp in enumerate(employees, 1):
+        ids_lines = [f"<b>NIK:</b> {_esc(emp.nik_kepegawaian)}"]
+        if emp.nuptk:
+            ids_lines.append(f"NUPTK: {_esc(emp.nuptk)}")
+        if emp.nip:
+            ids_lines.append(f"NIP: {_esc(emp.nip)}")
+        if emp.no_ktp:
+            ids_lines.append(f"KTP: {_esc(emp.no_ktp)}")
+
+        ttl_parts = []
+        if emp.tempat_lahir:
+            ttl_parts.append(emp.tempat_lahir)
+        if emp.tanggal_lahir:
+            ttl_parts.append(emp.tanggal_lahir.strftime("%d-%m-%Y"))
+        ttl_str = ", ".join(ttl_parts) if ttl_parts else "-"
+        name_html = f"<b>{_esc(emp.nama_lengkap)}</b><br/><font color='#64748B' size='6.5'>TTL: {_esc(ttl_str)}</font>"
+
+        g_str = (emp.jenis_kelamin or "").lower()
+        lp = "L" if "laki" in g_str or g_str == "l" else ("P" if "perempuan" in g_str or g_str == "p" else "-")
+
+        unit_name = emp.unit.name if emp.unit else "-"
+        jabatan_html = f"<b>{_esc(emp.position or '-')}</b><br/><font color='#475569' size='6.5'>{_esc(unit_name)}</font>"
+
+        tmt_str = emp.tanggal_mulai_kerja.strftime("%d-%m-%Y") if emp.tanggal_mulai_kerja else "-"
+        emp_type = (emp.employee_type or "-").upper()
+        active_txt = "Aktif" if emp.is_active is not False else "Nonaktif"
+        status_html = f"<b>{_esc(emp_type)}</b> ({active_txt})<br/><font color='#64748B' size='6.5'>TMT: {tmt_str}</font>"
+
+        edu_str = "-"
+        if emp.education_history:
+            sorted_edu = sorted(emp.education_history, key=lambda x: x.graduation_year or 0, reverse=True)
+            top_edu = sorted_edu[0]
+            edu_str = f"<b>{_esc(top_edu.level)}</b> {_esc(top_edu.major or '')}<br/><font color='#64748B' size='6.5'>{_esc(top_edu.institution)} ({top_edu.graduation_year or '-'})</font>"
+
+        contact_lines = []
+        if emp.no_hp:
+            contact_lines.append(f"HP: {_esc(emp.no_hp)}")
+        if emp.alamat:
+            addr_short = emp.alamat[:70] + ("..." if len(emp.alamat) > 70 else "")
+            contact_lines.append(_esc(addr_short))
+        contact_html = "<br/>".join(contact_lines) if contact_lines else "-"
+
+        table_data.append([
+            Paragraph(str(idx), td_style),
+            Paragraph("<br/>".join(ids_lines), td_style),
+            Paragraph(name_html, td_style),
+            Paragraph(lp, td_style),
+            Paragraph(jabatan_html, td_style),
+            Paragraph(status_html, td_style),
+            Paragraph(edu_str, td_style),
+            Paragraph(contact_html, td_style),
+        ])
+
+    if len(table_data) == 1:
+        table_data.append([
+            Paragraph("-", td_style),
+            Paragraph("Tidak ada data pegawai sesuai filter.", td_style),
+            Paragraph("", td_style),
+            Paragraph("", td_style),
+            Paragraph("", td_style),
+            Paragraph("", td_style),
+            Paragraph("", td_style),
+            Paragraph("", td_style),
+        ])
+
+    col_widths = [25, 118, 165, 25, 130, 88, 112, 122]  # Total = 785
+    t = Table(table_data, colWidths=col_widths, repeatRows=1)
+    t.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#F1F5F9")),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
+        ("LINEBELOW", (0, 0), (-1, 0), 1.0, colors.HexColor("#64748B")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("ALIGN", (0, 0), (0, -1), "CENTER"),
+        ("ALIGN", (3, 0), (3, -1), "CENTER"),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ("LEFTPADDING", (0, 0), (-1, -1), 4),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+    ]))
+    elements.append(t)
+    elements.append(Spacer(1, 14))
+
+    footer_table = Table(
+        [[
+            Paragraph(f"Dicetak pada: {printed_str}", td_style),
+            Paragraph("Mengetahui,<br/><b>Kepala Bidang SDM / Ketua Yayasan</b><br/><br/><br/>____________________________", td_style),
+        ]],
+        colWidths=[545, 240],
+    )
+    footer_table.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP")]))
+    elements.append(footer_table)
+
+    doc.build(elements)
+    buffer.seek(0)
+    return Response(
+        content=buffer.getvalue(),
+        media_type="application/pdf",
+        headers={"Content-Disposition": 'inline; filename="Buku_Induk_Guru_Karyawan.pdf"'},
+    )
+
 @router.get("/employees/template")
 async def get_employee_template():
     # Return a CSV template for bulk importing

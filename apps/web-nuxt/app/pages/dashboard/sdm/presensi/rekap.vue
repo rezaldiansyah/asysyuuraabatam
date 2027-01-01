@@ -68,8 +68,21 @@
           <!-- Row 2: Dynamic Filters & Action -->
           <div class="flex flex-wrap items-end justify-between gap-4">
             <div class="flex flex-wrap items-end gap-3.5">
+              <!-- Mode Periode 26-25 (Payroll) -->
+              <div v-if="periodMode === 'payroll'">
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Pilih Bulan Tutup Buku (26 s/d 25)</label>
+                <Calendar 
+                  v-model="filterMonth" 
+                  view="month" 
+                  dateFormat="mm/yy" 
+                  :showIcon="true" 
+                  class="w-44 text-xs" 
+                  @date-select="fetchData" 
+                />
+              </div>
+
               <!-- Mode 1 Bulan -->
-              <div v-if="periodMode === '1m'">
+              <div v-else-if="periodMode === '1m'">
                 <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Pilih Bulan &amp; Tahun</label>
                 <Calendar 
                   v-model="filterMonth" 
@@ -1830,8 +1843,9 @@ const canEditAttendance = computed(() => {
 })
 
 // Period Filter State
-const periodMode = ref<'1m' | '3m' | '6m' | 'custom'>('1m')
+const periodMode = ref<'payroll' | '1m' | '3m' | '6m' | 'custom'>('payroll')
 const periodOptions = [
+  { label: 'Periode 26–25', value: 'payroll' },
   { label: '1 Bulan', value: '1m' },
   { label: '3 Bulan (Kuartal)', value: '3m' },
   { label: '6 Bulan (Semester)', value: '6m' },
@@ -2038,7 +2052,13 @@ const activePeriodLabel = computed(() => {
     'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
   ]
 
-  if (periodMode.value === '1m') {
+  if (periodMode.value === 'payroll') {
+    const startD = new Date(d.getFullYear(), d.getMonth() - 1, 26)
+    const endD = new Date(d.getFullYear(), d.getMonth(), 25)
+    const s = startD.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+    const e = endD.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+    return `${s} s/d ${e}`
+  } else if (periodMode.value === '1m') {
     return `${monthNames[d.getMonth()]} ${d.getFullYear()}`
   } else if (periodMode.value === '3m' || periodMode.value === '6m') {
     const span = periodMode.value === '3m' ? 3 : 6
@@ -2139,7 +2159,15 @@ const fetchData = async () => {
     const query = new URLSearchParams()
     if (filterUnit.value) query.append('unit_id', String(filterUnit.value))
 
-    if (periodMode.value === '1m') {
+    if (periodMode.value === 'payroll') {
+      const d = filterMonth.value || new Date()
+      const startD = new Date(d.getFullYear(), d.getMonth() - 1, 26)
+      const endD = new Date(d.getFullYear(), d.getMonth(), 25)
+      const sStr = `${startD.getFullYear()}-${String(startD.getMonth() + 1).padStart(2, '0')}-${String(startD.getDate()).padStart(2, '0')}`
+      const eStr = `${endD.getFullYear()}-${String(endD.getMonth() + 1).padStart(2, '0')}-${String(endD.getDate()).padStart(2, '0')}`
+      query.append('start_date', sStr)
+      query.append('end_date', eStr)
+    } else if (periodMode.value === '1m') {
       const d = filterMonth.value || new Date()
       const year = d.getFullYear()
       const month = String(d.getMonth() + 1).padStart(2, '0')
